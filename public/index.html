@@ -130,6 +130,30 @@
       text-align: center;
     }
 
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .stats-grid label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .stats-grid input {
+      width: 100%;
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 14px;
+    }
+
     button {
       width: 100%;
       padding: 13px 16px;
@@ -202,11 +226,11 @@
     }
 
     .lock-card {
-      background: rgba(124, 92, 255, 0.1);
-      border: 1px solid rgba(124, 92, 255, 0.35);
+      background: rgba(124, 92, 255, 0.12);
+      border: 1px solid rgba(124, 92, 255, 0.38);
       border-radius: 14px;
       padding: 14px;
-      margin-top: 12px;
+      margin-top: 14px;
     }
 
     .hidden {
@@ -228,10 +252,10 @@
     </div>
 
     <div class="card">
-      <h2>1. Фото для полного разбора</h2>
+      <h2>1. Фото и данные для разбора</h2>
       <label class="upload-btn" for="photoInput">
         <div id="uploadHint">Выбрать фото</div>
-        <div class="muted" style="margin-top: 2px;">Сразу разберём черты лица, кожу, минусы, звёзд, причёску и стиль</div>
+        <div class="muted" style="margin-top: 2px;">Разберём внешность, кожу, минусы, питание и тренировки</div>
         <input type="file" id="photoInput" accept="image/jpeg,image/jpg,image/png,image/webp" />
       </label>
 
@@ -246,7 +270,22 @@
         </div>
       </div>
 
-      <button id="analyzeBtn" disabled>Запустить полный разбор</button>
+      <div class="stats-grid">
+        <div>
+          <label for="heightInput">Рост (см)</label>
+          <input type="number" id="heightInput" min="100" max="240" placeholder="180" />
+        </div>
+        <div>
+          <label for="weightInput">Вес (кг)</label>
+          <input type="number" id="weightInput" min="30" max="250" placeholder="75" />
+        </div>
+        <div>
+          <label for="ageInput">Возраст</label>
+          <input type="number" id="ageInput" min="10" max="100" placeholder="22" />
+        </div>
+      </div>
+
+      <button id="analyzeBtn" disabled>Запустить разбор</button>
       <button class="secondary hidden" id="afterBtn">Сгенерировать «После» (PRO)</button>
 
       <div class="error-box" id="errorBox"></div>
@@ -279,14 +318,29 @@
       </div>
 
       <div class="lock-card hidden" id="proLockBanner">
-        <strong>Полный разбор доступен в PRO</strong>
-        <div class="muted" style="margin-top: 4px;">
-          В бесплатной версии показан только базовый скор и краткий тизер. Открой PRO за Telegram Stars, чтобы увидеть все минусы и метрики, 3 похожие звезды, причёску, уход, гардероб и генерацию «До / После».
-        </div>
+        <strong>Что скрыто в PRO-версии:</strong>
+        <ul class="muted" style="margin-top: 6px;">
+          <li>Индивидуальный план питания (калории, БЖУ и меню) под ваш рост, вес и возраст</li>
+          <li>Программа тренировок и осанки на неделю</li>
+          <li>Все метрики, 3 похожие знаменитости, стрижка, уход и гардероб</li>
+          <li>Генерация образа «После» по вашему фото</li>
+        </ul>
         <button class="pro-btn" id="unlockProBtn">Открыть полный разбор за Stars</button>
       </div>
 
       <div class="hidden" id="fullReportSection">
+        <div style="margin-top: 14px;">
+          <strong>Питание под ваши параметры:</strong>
+          <div class="muted" id="nutritionBox"></div>
+          <ul id="mealsList"></ul>
+        </div>
+
+        <div style="margin-top: 14px;">
+          <strong>Тренировки и осанка:</strong>
+          <div class="muted" id="workoutBox"></div>
+          <ul id="exercisesList"></ul>
+        </div>
+
         <div style="margin-top: 14px;">
           <strong>Быстрые шаги:</strong>
           <ul id="quickWinsList"></ul>
@@ -346,6 +400,9 @@
       beforeImg: document.getElementById("beforeImg"),
       afterBox: document.getElementById("afterBox"),
       afterImg: document.getElementById("afterImg"),
+      heightInput: document.getElementById("heightInput"),
+      weightInput: document.getElementById("weightInput"),
+      ageInput: document.getElementById("ageInput"),
       analyzeBtn: document.getElementById("analyzeBtn"),
       afterBtn: document.getElementById("afterBtn"),
       errorBox: document.getElementById("errorBox"),
@@ -360,6 +417,10 @@
       strengthsList: document.getElementById("strengthsList"),
       proLockBanner: document.getElementById("proLockBanner"),
       fullReportSection: document.getElementById("fullReportSection"),
+      nutritionBox: document.getElementById("nutritionBox"),
+      mealsList: document.getElementById("mealsList"),
+      workoutBox: document.getElementById("workoutBox"),
+      exercisesList: document.getElementById("exercisesList"),
       quickWinsList: document.getElementById("quickWinsList"),
       metricsList: document.getElementById("metricsList"),
       celebsList: document.getElementById("celebsList"),
@@ -518,6 +579,23 @@
       el.proLockBanner.classList.add("hidden");
       el.fullReportSection.classList.remove("hidden");
 
+      if (analysis.nutritionPlan) {
+        el.nutritionBox.innerHTML = `
+          <div>Калории: ${analysis.nutritionPlan.dailyCalories}</div>
+          <div>БЖУ: ${analysis.nutritionPlan.macros}</div>
+          <div>Кожа и вода: ${analysis.nutritionPlan.hydrationAndSkinDiet}</div>
+        `;
+        fillList(el.mealsList, analysis.nutritionPlan.sampleDayMeals);
+      }
+
+      if (analysis.workoutPlan) {
+        el.workoutBox.innerHTML = `
+          <div>План недели: ${analysis.workoutPlan.weeklySplit}</div>
+          <div>Осанка и кардио: ${analysis.workoutPlan.postureAndCardio}</div>
+        `;
+        fillList(el.exercisesList, analysis.workoutPlan.keyExercises);
+      }
+
       fillList(el.quickWinsList, analysis.quickWins);
 
       el.metricsList.innerHTML = "";
@@ -583,6 +661,9 @@
           body: JSON.stringify({
             initData,
             imageDataUrl: currentImageDataUrl,
+            heightCm: el.heightInput.value || null,
+            weightKg: el.weightInput.value || null,
+            ageYears: el.ageInput.value || null,
           }),
         });
 
@@ -599,7 +680,7 @@
         showError("Сбой запроса /api/analyze: " + err.message);
       } finally {
         el.analyzeBtn.disabled = false;
-        el.analyzeBtn.textContent = "Запустить полный разбор";
+        el.analyzeBtn.textContent = "Запустить разбор";
       }
     });
 
