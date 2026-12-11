@@ -13,8 +13,6 @@
       --text: #f3f5f8;
       --muted: #9aa3b2;
       --accent: #7c5cff;
-      --accent-2: #22c55e;
-      --danger: #ef4444;
       --border: rgba(255, 255, 255, 0.08);
     }
 
@@ -25,7 +23,7 @@
 
     body {
       margin: 0;
-      padding: 16px;
+      padding: 14px;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -35,7 +33,7 @@
     .container {
       max-width: 540px;
       margin: 0 auto;
-      padding-bottom: 40px;
+      padding-bottom: 36px;
     }
 
     .card {
@@ -51,7 +49,6 @@
       justify-content: space-between;
       align-items: center;
       gap: 10px;
-      margin-bottom: 12px;
     }
 
     h1 {
@@ -85,16 +82,18 @@
       color: #86efac;
     }
 
-    .upload-box {
-      border: 1.5px dashed rgba(124, 92, 255, 0.45);
-      border-radius: 14px;
+    .upload-btn {
+      display: block;
+      width: 100%;
       padding: 14px;
-      text-align: center;
+      border-radius: 14px;
+      border: 1px solid rgba(124, 92, 255, 0.5);
       background: var(--card-2);
+      text-align: center;
       cursor: pointer;
     }
 
-    .upload-box input {
+    .upload-btn input {
       display: none;
     }
 
@@ -119,31 +118,16 @@
     .photo-box img {
       display: block;
       width: 100%;
-      max-height: 320px;
-      object-fit: cover;
+      max-height: 360px;
+      object-fit: contain;
+      background: #0f121a;
     }
 
     .photo-label {
-      padding: 6px 10px;
+      padding: 7px 10px;
       font-size: 12px;
       color: var(--muted);
-    }
-
-    label.field-label {
-      display: block;
-      font-size: 13px;
-      color: var(--muted);
-      margin: 12px 0 6px;
-    }
-
-    input[type="text"] {
-      width: 100%;
-      padding: 11px 12px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: var(--card-2);
-      color: var(--text);
-      font-size: 14px;
+      text-align: center;
     }
 
     button {
@@ -245,9 +229,9 @@
 
     <div class="card">
       <h2>1. Фото для полного разбора</h2>
-      <label class="upload-box" for="photoInput">
-        <div id="uploadHint">Нажми, чтобы выбрать фото из галереи или камеры</div>
-        <div class="muted">Сразу разберём черты лица, кожу, минусы, звёзд, причёску и стиль</div>
+      <label class="upload-btn" for="photoInput">
+        <div id="uploadHint">Выбрать фото</div>
+        <div class="muted" style="margin-top: 2px;">Сразу разберём черты лица, кожу, минусы, звёзд, причёску и стиль</div>
         <input type="file" id="photoInput" accept="image/jpeg,image/jpg,image/png,image/webp" />
       </label>
 
@@ -261,9 +245,6 @@
           <div class="photo-label">ИИ-образ после апгрейда (После)</div>
         </div>
       </div>
-
-      <label class="field-label" for="goalInput">Уточнение (необязательно)</label>
-      <input type="text" id="goalInput" maxlength="240" placeholder="Например: акцентируй акне, сухость и подбор стрижки" />
 
       <button id="analyzeBtn" disabled>Запустить полный разбор</button>
       <button class="secondary hidden" id="afterBtn">Сгенерировать «После» (PRO)</button>
@@ -365,7 +346,6 @@
       beforeImg: document.getElementById("beforeImg"),
       afterBox: document.getElementById("afterBox"),
       afterImg: document.getElementById("afterImg"),
-      goalInput: document.getElementById("goalInput"),
       analyzeBtn: document.getElementById("analyzeBtn"),
       afterBtn: document.getElementById("afterBtn"),
       errorBox: document.getElementById("errorBox"),
@@ -603,9 +583,6 @@
           body: JSON.stringify({
             initData,
             imageDataUrl: currentImageDataUrl,
-            focus: "all",
-            userGoal: el.goalInput.value,
-            includeAfterPreview: false,
           }),
         });
 
