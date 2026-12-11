@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>VibeCheck AI</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --card: #141822;
+      --card-2: #1b2030;
+      --text: #f3f5f8;
+      --muted: #9aa3b2;
+      --accent: #7c5cff;
+      --accent-2: #22c55e;
+      --danger: #ef4444;
+      --border: rgba(255, 255, 255, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .container {
+      max-width: 540px;
+      margin: 0 auto;
+      padding-bottom: 40px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .top-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: 20px;
+      margin: 0;
+    }
+
+    h2 {
+      font-size: 16px;
+      margin: 0 0 10px;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .badge {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .badge.pro {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(34, 197, 94, 0.4);
+      color: #86efac;
+    }
+
+    .upload-box {
+      border: 1.5px dashed rgba(124, 92, 255, 0.45);
+      border-radius: 14px;
+      padding: 14px;
+      text-align: center;
+      background: var(--card-2);
+      cursor: pointer;
+    }
+
+    .upload-box input {
+      display: none;
+    }
+
+    .preview-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    .preview-grid.two-col {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .photo-box {
+      background: var(--card-2);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .photo-box img {
+      display: block;
+      width: 100%;
+      max-height: 320px;
+      object-fit: cover;
+    }
+
+    .photo-label {
+      padding: 6px 10px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 13px;
+      color: var(--muted);
+      margin: 12px 0 6px;
+    }
+
+    select,
+    input[type="text"] {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    button {
+      width: 100%;
+      padding: 13px 16px;
+      border-radius: 12px;
+      border: none;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: var(--accent);
+      margin-top: 12px;
+    }
+
+    button.secondary {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+
+    button.pro-btn {
+      background: linear-gradient(135deg, #7c5cff, #22c55e);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .error-box {
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+      padding: 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      margin-top: 12px;
+      display: none;
+      word-break: break-word;
+    }
+
+    .score-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+    }
+
+    .score-big {
+      font-size: 34px;
+      font-weight: 800;
+    }
+
+    ul {
+      margin: 6px 0 0;
+      padding-left: 18px;
+    }
+
+    li {
+      margin-bottom: 5px;
+      font-size: 14px;
+    }
+
+    .metric-item {
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .metric-item:last-child {
+      border-bottom: none;
+    }
+
+    .lock-card {
+      background: rgba(124, 92, 255, 0.1);
+      border: 1px solid rgba(124, 92, 255, 0.35);
+      border-radius: 14px;
+      padding: 14px;
+      margin-top: 12px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="top-bar">
+        <div>
+          <h1>VibeCheck AI</h1>
+          <div class="muted" id="userStatus">Загрузка профиля...</div>
+        </div>
+        <span class="badge" id="quotaBadge">...</span>
+      </div>
+      <button class="pro-btn hidden" id="buyProBtn">Активировать PRO за Stars</button>
+    </div>
+
+    <div class="card">
+      <h2>1. Фото для разбора</h2>
+      <label class="upload-box" for="photoInput">
+        <div id="uploadHint">Нажми, чтобы выбрать фото из галереи или камеры</div>
+        <div class="muted">Лучше чёткий портрет без сильных фильтров</div>
+        <input type="file" id="photoInput" accept="image/jpeg,image/jpg,image/png,image/webp" />
+      </label>
+
+      <div class="preview-grid" id="previewGrid">
+        <div class="photo-box hidden" id="beforeBox">
+          <img id="beforeImg" alt="До" />
+          <div class="photo-label">Исходное фото (До)</div>
+        </div>
+        <div class="photo-box hidden" id="afterBox">
+          <img id="afterImg" alt="После" />
+          <div class="photo-label">ИИ-образ после апгрейда (После)</div>
+        </div>
+      </div>
+
+      <label class="field-label" for="focusSelect">Фокус анализа</label>
+      <select id="focusSelect">
+        <option value="balanced">Баланс: черты лица + кожа + стиль</option>
+        <option value="skin_and_grooming">Акцент на кожу (прыщи, сухость, уход)</option>
+        <option value="bone_structure">Акцент на костный каркас и пропорции</option>
+        <option value="style_and_hair">Акцент на причёску и гардероб</option>
+      </select>
+
+      <label class="field-label" for="goalInput">Дополнительный запрос (необязательно)</label>
+      <input type="text" id="goalInput" maxlength="240" placeholder="Например: убрать прыщи и сухость, подобрать стрижку" />
+
+      <button id="analyzeBtn" disabled>Запустить разбор</button>
+      <button class="secondary hidden" id="afterBtn">Сгенерировать «После» (PRO)</button>
+
+      <div class="error-box" id="errorBox"></div>
+    </div>
+
+    <div class="card hidden" id="resultCard">
+      <div class="score-row">
+        <div>
+          <div class="muted" id="pslMeta">PSL</div>
+          <div class="score-big" id="scoreValue">— / 100</div>
+        </div>
+        <div style="text-align: right;">
+          <div class="muted">Потенциал</div>
+          <div style="font-size: 20px; font-weight: 700;" id="potentialValue">— / 100</div>
+        </div>
+      </div>
+
+      <div style="margin-top: 8px; font-weight: 700;" id="archetypeTitle"></div>
+      <div class="muted" id="archetypeTagline"></div>
+      <p style="margin: 10px 0 0; font-size: 14px;" id="harmonySummary"></p>
+
+      <div style="margin-top: 12px;">
+        <strong>Минусы (внешность и кожа):</strong>
+        <ul id="flawsList"></ul>
+      </div>
+
+      <div style="margin-top: 12px;">
+        <strong>Сильные стороны:</strong>
+        <ul id="strengthsList"></ul>
+      </div>
+
+      <div class="lock-card hidden" id="proLockBanner">
+        <strong>Полный разбор доступен в PRO</strong>
+        <div class="muted" style="margin-top: 4px;">
+          В бесплатной версии показан только базовый скор и краткий тизер. Открой PRO за Telegram Stars, чтобы увидеть все минусы и метрики, 3 похожие звезды, причёску, уход, гардероб и генерацию «До / После».
+        </div>
+        <button class="pro-btn" id="unlockProBtn">Открыть полный разбор за Stars</button>
+      </div>
+
+      <div class="hidden" id="fullReportSection">
+        <div style="margin-top: 14px;">
+          <strong>Быстрые шаги:</strong>
+          <ul id="quickWinsList"></ul>
+        </div>
+
+        <div style="margin-top: 14px;">
+          <strong>Детальные метрики:</strong>
+          <div id="metricsList"></div>
+        </div>
+
+        <div style="margin-top: 14px;">
+          <strong>Похожие знаменитости:</strong>
+          <ul id="celebsList"></ul>
+        </div>
+
+        <div style="margin-top: 14px;">
+          <strong>Причёска:</strong>
+          <div class="muted" id="hairstyleBox"></div>
+        </div>
+
+        <div style="margin-top: 14px;">
+          <strong>Уход за кожей и деталями:</strong>
+          <div class="muted" id="groomingBox"></div>
+        </div>
+
+        <div style="margin-top: 14px;">
+          <strong>Гардероб:</strong>
+          <div class="muted" id="wardrobeBox"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    const initData = tg?.initData || "";
+    let currentImageDataUrl = "";
+    let lastAfterPrompt = "";
+    let currentIsPro = false;
+    let proPriceStars = 149;
+    let proDays = 30;
+
+    const el = {
+      userStatus: document.getElementById("userStatus"),
+      quotaBadge: document.getElementById("quotaBadge"),
+      buyProBtn: document.getElementById("buyProBtn"),
+      unlockProBtn: document.getElementById("unlockProBtn"),
+      photoInput: document.getElementById("photoInput"),
+      uploadHint: document.getElementById("uploadHint"),
+      previewGrid: document.getElementById("previewGrid"),
+      beforeBox: document.getElementById("beforeBox"),
+      beforeImg: document.getElementById("beforeImg"),
+      afterBox: document.getElementById("afterBox"),
+      afterImg: document.getElementById("afterImg"),
+      focusSelect: document.getElementById("focusSelect"),
+      goalInput: document.getElementById("goalInput"),
+      analyzeBtn: document.getElementById("analyzeBtn"),
+      afterBtn: document.getElementById("afterBtn"),
+      errorBox: document.getElementById("errorBox"),
+      resultCard: document.getElementById("resultCard"),
+      pslMeta: document.getElementById("pslMeta"),
+      scoreValue: document.getElementById("scoreValue"),
+      potentialValue: document.getElementById("potentialValue"),
+      archetypeTitle: document.getElementById("archetypeTitle"),
+      archetypeTagline: document.getElementById("archetypeTagline"),
+      harmonySummary: document.getElementById("harmonySummary"),
+      flawsList: document.getElementById("flawsList"),
+      strengthsList: document.getElementById("strengthsList"),
+      proLockBanner: document.getElementById("proLockBanner"),
+      fullReportSection: document.getElementById("fullReportSection"),
+      quickWinsList: document.getElementById("quickWinsList"),
+      metricsList: document.getElementById("metricsList"),
+      celebsList: document.getElementById("celebsList"),
+      hairstyleBox: document.getElementById("hairstyleBox"),
+      groomingBox: document.getElementById("groomingBox"),
+      wardrobeBox: document.getElementById("wardrobeBox"),
+    };
+
+    function showError(msg) {
+      el.errorBox.textContent = msg;
+      el.errorBox.style.display = "block";
+    }
+
+    function clearError() {
+      el.errorBox.textContent = "";
+      el.errorBox.style.display = "none";
+    }
+
+    function updateQuotaUi(data) {
+      currentIsPro = Boolean(data.isPro);
+      proPriceStars = Number(data.proPriceStars || 149);
+      proDays = Number(data.proDays || 30);
+
+      if (currentIsPro) {
+        el.quotaBadge.textContent = "PRO активен";
+        el.quotaBadge.classList.add("pro");
+        el.buyProBtn.classList.add("hidden");
+        if (currentImageDataUrl) {
+          el.afterBtn.classList.remove("hidden");
+        }
+      } else {
+        const left = Number(data.freeScansLeft ?? 0);
+        el.quotaBadge.textContent = `Бесплатно: ${left}/${data.freeScansLimit ?? 3}`;
+        el.quotaBadge.classList.remove("pro");
+        el.buyProBtn.textContent = `Активировать PRO (${proPriceStars} ★ / ${proDays} дн.)`;
+        el.unlockProBtn.textContent = `Открыть полный разбор (${proPriceStars} ★)`;
+        el.buyProBtn.classList.remove("hidden");
+        el.afterBtn.classList.add("hidden");
+      }
+    }
+
+    async function loadProfile() {
+      if (!initData) {
+        el.userStatus.textContent = "Открой мини-приложение внутри Telegram";
+        el.quotaBadge.textContent = "Telegram only";
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/me", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ initData }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showError(data.error || "Ошибка загрузки профиля");
+          return;
+        }
+        el.userStatus.textContent = `${data.user.firstName}`;
+        updateQuotaUi(data);
+      } catch (err) {
+        showError("Сеть недоступна при загрузке профиля: " + err.message);
+      }
+    }
+
+    function compressImageToDataUrl(file, maxSide = 1024, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error("Не удалось прочитать файл"));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error("Не удалось загрузить изображение"));
+          img.onload = () => {
+            let { width, height } = img;
+            if (width > maxSide || height > maxSide) {
+              if (width >= height) {
+                height = Math.round((height * maxSide) / width);
+                width = maxSide;
+              } else {
+                width = Math.round((width * maxSide) / height);
+                height = maxSide;
+              }
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    el.photoInput.addEventListener("change", async (e) => {
+      clearError();
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      try {
+        el.analyzeBtn.disabled = true;
+        el.uploadHint.textContent = "Подготовка фото...";
+        currentImageDataUrl = await compressImageToDataUrl(file);
+        el.beforeImg.src = currentImageDataUrl;
+        el.beforeBox.classList.remove("hidden");
+        el.afterBox.classList.add("hidden");
+        el.afterImg.removeAttribute("src");
+        el.previewGrid.classList.remove("two-col");
+        el.uploadHint.textContent = `Выбрано: ${file.name}`;
+        el.analyzeBtn.disabled = false;
+        if (currentIsPro) {
+          el.afterBtn.classList.remove("hidden");
+        }
+      } catch (err) {
+        showError(err.message || "Ошибка обработки фото");
+      }
+    });
+
+    function fillList(ulEl, items) {
+      ulEl.innerHTML = "";
+      (items || []).forEach((item) => {
+        const li = document.createElement("li");
+        li.textContent = item;
+        ulEl.appendChild(li);
+      });
+    }
+
+    function renderAnalysis(analysis, afterImageDataUrl, lockedSections) {
+      el.resultCard.classList.remove("hidden");
+      el.pslMeta.textContent = `${analysis.pslTier} • ${analysis.pslLevel}`;
+      el.scoreValue.textContent = `${analysis.overallScore} / 100`;
+      el.potentialValue.textContent = `${analysis.potentialScore} / 100`;
+      el.archetypeTitle.textContent = analysis.archetypeTitle || "";
+      el.archetypeTagline.textContent = analysis.archetypeTagline || "";
+      el.harmonySummary.textContent = analysis.facialHarmonySummary || "";
+
+      fillList(el.flawsList, analysis.flaws);
+      fillList(el.strengthsList, analysis.strengths);
+      lastAfterPrompt = analysis.afterPreviewPrompt || "";
+
+      if (afterImageDataUrl) {
+        el.afterImg.src = afterImageDataUrl;
+        el.afterBox.classList.remove("hidden");
+        el.previewGrid.classList.add("two-col");
+      }
+
+      if (lockedSections || analysis.isLockedFullReport) {
+        el.proLockBanner.classList.remove("hidden");
+        el.fullReportSection.classList.add("hidden");
+        return;
+      }
+
+      el.proLockBanner.classList.add("hidden");
+      el.fullReportSection.classList.remove("hidden");
+
+      fillList(el.quickWinsList, analysis.quickWins);
+
+      el.metricsList.innerHTML = "";
+      (analysis.metrics || []).forEach((m) => {
+        const div = document.createElement("div");
+        div.className = "metric-item";
+        div.innerHTML = `<strong>${m.name}: ${m.score}/100</strong><div class="muted">${m.note}</div>`;
+        el.metricsList.appendChild(div);
+      });
+
+      el.celebsList.innerHTML = "";
+      (analysis.celebrities || []).forEach((c) => {
+        const li = document.createElement("li");
+        li.textContent = `${c.name} (${c.similarity}%) — ${c.sharedTraits}`;
+        el.celebsList.appendChild(li);
+      });
+
+      if (analysis.hairstyle) {
+        el.hairstyleBox.innerHTML = `
+          <div>Форма лица: ${analysis.hairstyle.faceShape}</div>
+          <div>Стрижка: ${analysis.hairstyle.recommendedCut}</div>
+          <div>Укладка: ${analysis.hairstyle.stylingTip}</div>
+          <div>Избегать: ${analysis.hairstyle.avoid}</div>
+        `;
+      }
+
+      if (analysis.grooming) {
+        el.groomingBox.innerHTML = `
+          <div>Брови и глаза: ${analysis.grooming.browsAndEyes}</div>
+          <div>Кожа и овал лица: ${analysis.grooming.skinAndJawline}</div>
+          <div>Щетина / уход: ${analysis.grooming.facialHairOrMakeup}</div>
+        `;
+      }
+
+      if (analysis.wardrobe) {
+        el.wardrobeBox.innerHTML = `
+          <div>Направление: ${analysis.wardrobe.styleDirection}</div>
+          <div>Цвета: ${(analysis.wardrobe.bestColors || []).join(", ")}</div>
+          <div>База: ${(analysis.wardrobe.keyPieces || []).join(", ")}</div>
+          <div>Аксессуары: ${analysis.wardrobe.accessories}</div>
+        `;
+      }
+    }
+
+    el.analyzeBtn.addEventListener("click", async () => {
+      clearError();
+      if (!initData) {
+        showError("Открой мини-приложение внутри Telegram.");
+        return;
+      }
+      if (!currentImageDataUrl) {
+        showError("Сначала выбери фото.");
+        return;
+      }
+
+      el.analyzeBtn.disabled = true;
+      el.analyzeBtn.textContent = "Анализируем...";
+
+      try {
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            initData,
+            imageDataUrl: currentImageDataUrl,
+            focus: el.focusSelect.value,
+            userGoal: el.goalInput.value,
+            includeAfterPreview: false,
+          }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          showError(data.error || `Ошибка анализа (${res.status})`);
+          await loadProfile();
+          return;
+        }
+
+        renderAnalysis(data.analysis, data.afterImageDataUrl, data.lockedSections);
+        await loadProfile();
+      } catch (err) {
+        showError("Сбой запроса /api/analyze: " + err.message);
+      } finally {
+        el.analyzeBtn.disabled = false;
+        el.analyzeBtn.textContent = "Запустить разбор";
+      }
+    });
+
+    el.afterBtn.addEventListener("click", async () => {
+      clearError();
+      if (!currentImageDataUrl) {
+        showError("Сначала выбери фото.");
+        return;
+      }
+
+      el.afterBtn.disabled = true;
+      el.afterBtn.textContent = "Генерируем «После»...";
+
+      try {
+        const res = await fetch("/api/after-preview", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            initData,
+            imageDataUrl: currentImageDataUrl,
+            afterPreviewPrompt: lastAfterPrompt,
+          }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          showError(data.error || "Не удалось сгенерировать «После»");
+          return;
+        }
+
+        if (data.afterImageDataUrl) {
+          el.afterImg.src = data.afterImageDataUrl;
+          el.afterBox.classList.remove("hidden");
+          el.previewGrid.classList.add("two-col");
+        }
+      } catch (err) {
+        showError("Сбой запроса /api/after-preview: " + err.message);
+      } finally {
+        el.afterBtn.disabled = false;
+        el.afterBtn.textContent = "Сгенерировать «После» (PRO)";
+      }
+    });
+
+    async function startStarsPayment() {
+      clearError();
+      if (!initData || !tg?.openInvoice) {
+        showError("Оплата Telegram Stars доступна внутри клиента Telegram.");
+        return;
+      }
+
+      try {
+        const res = await fetch("/api/create-stars-invoice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ initData }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.invoiceLink) {
+          showError(data.error || "Не удалось создать счёт");
+          return;
+        }
+
+        tg.openInvoice(data.invoiceLink, async (status) => {
+          if (status === "paid") {
+            setTimeout(loadProfile, 1200);
+          }
+        });
+      } catch (err) {
+        showError("Ошибка оплаты: " + err.message);
+      }
+    }
+
+    el.buyProBtn.addEventListener("click", startStarsPayment);
+    el.unlockProBtn.addEventListener("click", startStarsPayment);
+
+    loadProfile();
+  </script>
+</body>
+</html>
