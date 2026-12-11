@@ -83,7 +83,7 @@ async function initDb() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS vibecheck_payments (
       charge_id TEXT PRIMARY KEY,
-      user_id TEXT NOT NULL,
+      user_id TEXT PRIMARY KEY,
       created_at BIGINT NOT NULL
     );
   `);
@@ -397,10 +397,9 @@ async function analyzeFaceWithGemini({ base64, mimeType }) {
   ];
 
   const primaryModel = GEMINI_TEXT_MODEL || "gemini-2.5-flash";
-  const modelsToTry =
-    primaryModel === "gemini-2.5-flash"
-      ? ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
-      : [primaryModel, "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+  const modelsToTry = Array.from(
+    new Set([primaryModel, "gemini-2.5-flash", "gemini-3.5-flash-lite"])
+  );
 
   let lastError = null;
 
