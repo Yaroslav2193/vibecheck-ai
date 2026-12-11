@@ -13,8 +13,8 @@ const {
   BOT_TOKEN,
   GEMINI_API_KEY,
   DATABASE_URL,
-  GEMINI_TEXT_MODEL = "gemini-3.8-flash",
-  GEMINI_IMAGE_MODEL = "gemini-3.1-flash-image",
+  GEMINI_TEXT_MODEL = "gemini-2.5-flash",
+  GEMINI_IMAGE_MODEL = "gemini-2.5-flash-image",
   PUBLIC_BASE_URL = "",
   PRO_PRICE_STARS = "49",
   PRO_DAYS = "30",
@@ -51,6 +51,23 @@ app.use(express.json({ limit: "15mb" }));
 app.use(express.static(path.join(__dirname, "public")));
 
 const FREE_SCANS_LIMIT = 3;
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isRetryableGeminiError(err) {
+  const msg = String(err?.message || "");
+  return (
+    err?.status === 503 ||
+    err?.code === 503 ||
+    msg.includes("503") ||
+    msg.includes("UNAVAILABLE") ||
+    msg.includes("high demand") ||
+    msg.includes("429") ||
+    msg.includes("RESOURCE_EXHAUSTED")
+  );
+}
 
 async function initDb() {
   await pool.query(`
@@ -344,65 +361,94 @@ const analysisSchema = {
   ],
 };
 
-async function analyzeFaceWithGemini({ base64, mimeType, focus, userGoal }) {
-  const seed = getDeterministicSeed(base64);
-
-  const response = await ai.models.generateContent({
-    model: GEMINI_TEXT_MODEL,
-    contents: [
-      {
-        inlineData: {
-          mimeType,
-          data: base64,
-        },
-      },
-      {
-        text: [
-          "Проведи жёсткий, предметный PSL-разбор ВНЕШНОСТИ человека на фото (а не качества съёмки, камеры или освещения).",
-          `Акцент анализа: ${focus || "all"}.`,
-          userGoal ? `Запрос пользователя: ${userGoal}.` : "",
-          "КРИТИЧЕСКОЕ ПРАВИЛО ПО МИНУСАМ (flaws):",
-          "- НЕ пиши в минусах про плохое освещение, зерно, размытие или качество камеры — оценивай ТОЛЬКО внешность и состояние кожи/черт.",
-          "- В массиве flaws подробно перечисли конкретные недостатки внешности: высыпания/прыщи/акне/постакне, сухость/шелушение/жирный блеск/расширенные поры, тёмные круги или отёчность под глазами, слабая линия челюсти/подбородок/второй подбородок, асимметрия, форма носа, редкие/неухоженные брови и т.д.",
-          "ПРАВИЛО ПОСЛЕДОВАТЕЛЬНОСТИ:",
-          "- Опирайся на чёткие анатомические признаки (разрез и наклон глаз, ширина скул, линия нижней челюсти, проекция подбородка, состояние кожи), чтобы при повторном анализе того же фото баллы, минусы и 3 похожие знаменитости оставались максимально согласованными.",
-          "- Для знаменитостей выбирай 3 самых очевидных и устойчивых совпадения по типажу и чертам лица, отсортированных по убыванию similarity.",
-          "ШКАЛА PSL (1-100) без усреднения в районе 50:",
-          "1-15: Sub-tier (1/8) | 16-30: LTN / LTB (2/8) | 31-45: Low MTN / MTB (3/8) | 46-60: MTN / MTB (Normie) (4/8) | 61-74: HTN / HTB (5/8) | 75-86: Chadlite / Stacy-lite (6/8) | 87-94: Chad / Stacy (7/8) | 95-100: Gigachad / Gigastacy (8/8).",
-          "Все текстовые поля заполни на русском языке, кроме названий PSL-рангов и короткого промпта afterPreviewPrompt на английском (в нём опиши улучшение кожи — устранение прыщей и сухости, аккуратную стрижку и брови — при строгом сохранении личности).",
-        ]
-          .filter(Boolean)
-          .join("\n"),
-      },
-    ],
+async function runGeminiTextRequest(modelName, contents, useSeed) {
+  return ai.models.generateContent({
+    model: modelName,
+    contents,
     config: {
       systemInstruction:
         "Ты строгий, прямой и последовательный эксперт по эстетике лица (PSL-шкала) и уходу/стилю. Разбираешь именно внешность и состояние кожи (прыщи, сухость, пропорции, челюсть, глаза), а не качество камеры. Не льсти и не усредняй баллы без причины. Если на фото нет чёткого человеческого лица — верни hasFace=false и укажи причину в refusalReason.",
       responseMimeType: "application/json",
       responseSchema: analysisSchema,
       temperature: 0.1,
-      seed,
+      ...(useSeed ? { seed: getDeterministicSeed(contents[0].inlineData.data) } : {}),
     },
   });
+}
 
-  const parsed = JSON.parse(response.text);
-  const clampedScore = Math.max(
-    1,
-    Math.min(100, Number(parsed.overallScore || 50))
-  );
-  const clampedPotential = Math.max(
-    clampedScore,
-    Math.min(100, Number(parsed.potentialScore || clampedScore + 8))
-  );
-  const tierInfo = getPslTierByScore(clampedScore);
+async function analyzeFaceWithGemini({ base64, mimeType }) {
+  const contents = [
+    {
+      inlineData: {
+        mimeType,
+        data: base64,
+      },
+    },
+    {
+      text: [
+        "Проведи жёсткий, предметный PSL-разбор ВНЕШНОСТИ человека на фото (а не качества съёмки, камеры или освещения).",
+        "Проанализируй сразу всё: черты лица, пропорции, состояние кожи (прыщи, высыпания, акне, постакне, сухость, шелушение, жирный блеск, поры, круги под глазами), минусы, плюсы, 3 похожие знаменитости, причёску, уход и гардероб.",
+        "КРИТИЧЕСКОЕ ПРАВИЛО ПО МИНУСАМ (flaws): НЕ пиши про освещение, зерно, размытие или камеру — оценивай ТОЛЬКО внешность и состояние кожи/черт.",
+        "ПРАВИЛО ПОСЛЕДОВАТЕЛЬНОСТИ: опирайся на чёткие анатомические признаки (глаза, скулы, челюсть, подбородок, кожа), чтобы при повторном анализе того же фото баллы, минусы и 3 знаменитости оставались согласованными.",
+        "ШКАЛА PSL (1-100): 1-15 Sub-tier (1/8) | 16-30 LTN/LTB (2/8) | 31-45 Low MTN/MTB (3/8) | 46-60 MTN/MTB (4/8) | 61-74 HTN/HTB (5/8) | 75-86 Chadlite/Stacy-lite (6/8) | 87-94 Chad/Stacy (7/8) | 95-100 Gigachad/Gigastacy (8/8).",
+        "Все текстовые поля заполни на русском языке, кроме названий PSL-рангов и короткого промпта afterPreviewPrompt на английском.",
+      ].join("\n"),
+    },
+  ];
 
-  return {
-    ...parsed,
-    overallScore: clampedScore,
-    potentialScore: clampedPotential,
-    pslTier: tierInfo.tier,
-    pslLevel: tierInfo.level,
-  };
+  const primaryModel = GEMINI_TEXT_MODEL || "gemini-2.5-flash";
+  const modelsToTry =
+    primaryModel === "gemini-2.5-flash"
+      ? ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+      : [primaryModel, "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+
+  let lastError = null;
+
+  for (const modelName of modelsToTry) {
+    const maxAttempts = 3;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        const response = await runGeminiTextRequest(
+          modelName,
+          contents,
+          attempt === 1
+        );
+        const parsed = JSON.parse(response.text);
+        const clampedScore = Math.max(
+          1,
+          Math.min(100, Number(parsed.overallScore || 50))
+        );
+        const clampedPotential = Math.max(
+          clampedScore,
+          Math.min(100, Number(parsed.potentialScore || clampedScore + 8))
+        );
+        const tierInfo = getPslTierByScore(clampedScore);
+
+        return {
+          ...parsed,
+          overallScore: clampedScore,
+          potentialScore: clampedPotential,
+          pslTier: tierInfo.tier,
+          pslLevel: tierInfo.level,
+        };
+      } catch (err) {
+        lastError = err;
+        console.warn(
+          `Gemini attempt ${attempt}/${maxAttempts} on ${modelName} failed:`,
+          err.message
+        );
+        if (isRetryableGeminiError(err) && attempt < maxAttempts) {
+          await sleep(1200 * attempt);
+          continue;
+        }
+        break;
+      }
+    }
+  }
+
+  throw new Error(
+    lastError?.message || "Сервис Gemini временно перегружен, попробуй ещё раз."
+  );
 }
 
 function buildFreeAnalysisTeaser(analysis) {
@@ -430,46 +476,56 @@ function buildFreeAnalysisTeaser(analysis) {
 }
 
 async function generateAfterImage({ base64, mimeType, afterPreviewPrompt }) {
-  const imageModel = GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image";
+  const imageModel = GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image";
 
-  try {
-    const response = await ai.models.generateContent({
-      model: imageModel,
-      contents: [
-        {
-          inlineData: {
-            mimeType,
-            data: base64,
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const response = await ai.models.generateContent({
+        model: imageModel,
+        contents: [
+          {
+            inlineData: {
+              mimeType,
+              data: base64,
+            },
           },
+          {
+            text: [
+              "Edit this portrait to show a realistic 'after skincare and styling upgrade' of the exact same person.",
+              "Keep the exact same facial identity, bone structure, eye shape, and expressions.",
+              "Clear up blemishes/acne and dry skin patches, refine eyebrows and haircut, and keep natural realistic skin texture.",
+              afterPreviewPrompt || "",
+            ]
+              .filter(Boolean)
+              .join(" "),
+          },
+        ],
+        config: {
+          responseModalities: ["IMAGE"],
         },
-        {
-          text: [
-            "Edit this portrait to show a realistic 'after skincare and styling upgrade' of the exact same person.",
-            "Keep the exact same facial identity, bone structure, eye shape, and expressions.",
-            "Clear up blemishes/acne and dry skin patches, refine eyebrows and haircut, and keep natural realistic skin texture.",
-            afterPreviewPrompt || "",
-          ]
-            .filter(Boolean)
-            .join(" "),
-        },
-      ],
-      config: {
-        responseModalities: ["IMAGE"],
-        seed: getDeterministicSeed(base64),
-      },
-    });
+      });
 
-    const parts = response?.candidates?.[0]?.content?.parts || [];
-    for (const part of parts) {
-      if (part.inlineData?.data && part.inlineData?.mimeType) {
-        return `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+      const parts = response?.candidates?.[0]?.content?.parts || [];
+      for (const part of parts) {
+        if (part.inlineData?.data && part.inlineData?.mimeType) {
+          return `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+        }
       }
+      return null;
+    } catch (err) {
+      console.warn(
+        `After image attempt ${attempt}/2 failed:`,
+        err.message
+      );
+      if (isRetryableGeminiError(err) && attempt < 2) {
+        await sleep(1500);
+        continue;
+      }
+      return null;
     }
-    return null;
-  } catch (err) {
-    console.warn("After image generation error:", err.message);
-    return null;
   }
+
+  return null;
 }
 
 app.get("/health", async (_req, res) => {
@@ -543,15 +599,7 @@ app.post("/api/analyze", async (req, res) => {
         .json({ error: "Загрузи корректное фото (JPG, PNG или WEBP)." });
     }
 
-    const focus = String(req.body?.focus || "all").slice(0, 40);
-    const userGoal = String(req.body?.userGoal || "").slice(0, 240);
-    const includeAfterPreview = Boolean(req.body?.includeAfterPreview);
-
-    const fullAnalysis = await analyzeFaceWithGemini({
-      ...parsedImage,
-      focus,
-      userGoal,
-    });
+    const fullAnalysis = await analyzeFaceWithGemini(parsedImage);
 
     if (!fullAnalysis.hasFace) {
       return res.status(422).json({
@@ -563,14 +611,6 @@ app.post("/api/analyze", async (req, res) => {
 
     if (!proActive) {
       user.freeScansUsed += 1;
-    }
-
-    let afterImageDataUrl = null;
-    if (proActive && includeAfterPreview) {
-      afterImageDataUrl = await generateAfterImage({
-        ...parsedImage,
-        afterPreviewPrompt: fullAnalysis.afterPreviewPrompt,
-      });
     }
 
     const summaryRecord = {
@@ -594,7 +634,7 @@ app.post("/api/analyze", async (req, res) => {
       analysis: proActive
         ? fullAnalysis
         : buildFreeAnalysisTeaser(fullAnalysis),
-      afterImageDataUrl,
+      afterImageDataUrl: null,
       isPro: proActive,
       freeScansLeft: freeLeft,
       lockedSections: !proActive,
@@ -602,7 +642,9 @@ app.post("/api/analyze", async (req, res) => {
   } catch (err) {
     console.error("Analyze error:", err);
     res.status(500).json({
-      error: "Не удалось выполнить ИИ-анализ. Попробуй другое фото ещё раз.",
+      error: isRetryableGeminiError(err)
+        ? "Серверы Gemini сейчас перегружены (503). Подожди 5 секунд и нажми ещё раз."
+        : `Ошибка ИИ-анализа: ${err.message || "попробуй другое фото"}`,
     });
   }
 });
