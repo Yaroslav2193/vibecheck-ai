@@ -136,7 +136,6 @@
       margin: 12px 0 6px;
     }
 
-    select,
     input[type="text"] {
       width: 100%;
       padding: 11px 12px;
@@ -245,10 +244,10 @@
     </div>
 
     <div class="card">
-      <h2>1. Фото для разбора</h2>
+      <h2>1. Фото для полного разбора</h2>
       <label class="upload-box" for="photoInput">
         <div id="uploadHint">Нажми, чтобы выбрать фото из галереи или камеры</div>
-        <div class="muted">Лучше чёткий портрет без сильных фильтров</div>
+        <div class="muted">Сразу разберём черты лица, кожу, минусы, звёзд, причёску и стиль</div>
         <input type="file" id="photoInput" accept="image/jpeg,image/jpg,image/png,image/webp" />
       </label>
 
@@ -263,18 +262,10 @@
         </div>
       </div>
 
-      <label class="field-label" for="focusSelect">Фокус анализа</label>
-      <select id="focusSelect">
-        <option value="balanced">Баланс: черты лица + кожа + стиль</option>
-        <option value="skin_and_grooming">Акцент на кожу (прыщи, сухость, уход)</option>
-        <option value="bone_structure">Акцент на костный каркас и пропорции</option>
-        <option value="style_and_hair">Акцент на причёску и гардероб</option>
-      </select>
+      <label class="field-label" for="goalInput">Уточнение (необязательно)</label>
+      <input type="text" id="goalInput" maxlength="240" placeholder="Например: акцентируй акне, сухость и подбор стрижки" />
 
-      <label class="field-label" for="goalInput">Дополнительный запрос (необязательно)</label>
-      <input type="text" id="goalInput" maxlength="240" placeholder="Например: убрать прыщи и сухость, подобрать стрижку" />
-
-      <button id="analyzeBtn" disabled>Запустить разбор</button>
+      <button id="analyzeBtn" disabled>Запустить полный разбор</button>
       <button class="secondary hidden" id="afterBtn">Сгенерировать «После» (PRO)</button>
 
       <div class="error-box" id="errorBox"></div>
@@ -359,7 +350,7 @@
     let currentImageDataUrl = "";
     let lastAfterPrompt = "";
     let currentIsPro = false;
-    let proPriceStars = 149;
+    let proPriceStars = 49;
     let proDays = 30;
 
     const el = {
@@ -374,7 +365,6 @@
       beforeImg: document.getElementById("beforeImg"),
       afterBox: document.getElementById("afterBox"),
       afterImg: document.getElementById("afterImg"),
-      focusSelect: document.getElementById("focusSelect"),
       goalInput: document.getElementById("goalInput"),
       analyzeBtn: document.getElementById("analyzeBtn"),
       afterBtn: document.getElementById("afterBtn"),
@@ -410,7 +400,7 @@
 
     function updateQuotaUi(data) {
       currentIsPro = Boolean(data.isPro);
-      proPriceStars = Number(data.proPriceStars || 149);
+      proPriceStars = Number(data.proPriceStars || 49);
       proDays = Number(data.proDays || 30);
 
       if (currentIsPro) {
@@ -604,7 +594,7 @@
       }
 
       el.analyzeBtn.disabled = true;
-      el.analyzeBtn.textContent = "Анализируем...";
+      el.analyzeBtn.textContent = "Анализируем всё...";
 
       try {
         const res = await fetch("/api/analyze", {
@@ -613,7 +603,7 @@
           body: JSON.stringify({
             initData,
             imageDataUrl: currentImageDataUrl,
-            focus: el.focusSelect.value,
+            focus: "all",
             userGoal: el.goalInput.value,
             includeAfterPreview: false,
           }),
@@ -632,7 +622,7 @@
         showError("Сбой запроса /api/analyze: " + err.message);
       } finally {
         el.analyzeBtn.disabled = false;
-        el.analyzeBtn.textContent = "Запустить разбор";
+        el.analyzeBtn.textContent = "Запустить полный разбор";
       }
     });
 
