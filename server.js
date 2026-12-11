@@ -13,8 +13,7 @@ const {
   BOT_TOKEN,
   GEMINI_API_KEY,
   DATABASE_URL,
-  GEMINI_TEXT_MODEL = "gemini-2.5-flash",
-  GEMINI_IMAGE_MODEL = "gemini-2.5-flash-image",
+  GEMINI_TEXT_MODEL = "gemini-3.5-flash-lite",
   PUBLIC_BASE_URL = "",
   PRO_PRICE_STARS = "49",
   PRO_DAYS = "30",
@@ -338,36 +337,6 @@ const analysisSchema = {
       },
       required: ["styleDirection", "bestColors", "keyPieces", "accessories"],
     },
-    nutritionPlan: {
-      type: Type.OBJECT,
-      properties: {
-        dailyCalories: { type: Type.STRING },
-        macros: { type: Type.STRING },
-        hydrationAndSkinDiet: { type: Type.STRING },
-        sampleDayMeals: {
-          type: Type.ARRAY,
-          items: { type: Type.STRING },
-        },
-      },
-      required: [
-        "dailyCalories",
-        "macros",
-        "hydrationAndSkinDiet",
-        "sampleDayMeals",
-      ],
-    },
-    workoutPlan: {
-      type: Type.OBJECT,
-      properties: {
-        weeklySplit: { type: Type.STRING },
-        keyExercises: {
-          type: Type.ARRAY,
-          items: { type: Type.STRING },
-        },
-        postureAndCardio: { type: Type.STRING },
-      },
-      required: ["weeklySplit", "keyExercises", "postureAndCardio"],
-    },
     celebrities: {
       type: Type.ARRAY,
       items: {
@@ -380,7 +349,6 @@ const analysisSchema = {
         required: ["name", "similarity", "sharedTraits"],
       },
     },
-    afterPreviewPrompt: { type: Type.STRING },
   },
   required: [
     "hasFace",
@@ -399,23 +367,68 @@ const analysisSchema = {
     "hairstyle",
     "grooming",
     "wardrobe",
-    "nutritionPlan",
-    "workoutPlan",
     "celebrities",
-    "afterPreviewPrompt",
   ],
 };
 
-async function runGeminiTextRequest(modelName, contents, useSeed) {
+const dailyPlanSchema = {
+  type: Type.OBJECT,
+  properties: {
+    dailyCalories: { type: Type.STRING },
+    macros: { type: Type.STRING },
+    hydrationAndSkinDiet: { type: Type.STRING },
+    nutritionDays: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          day: { type: Type.STRING },
+          breakfast: { type: Type.STRING },
+          lunch: { type: Type.STRING },
+          dinner: { type: Type.STRING },
+          snack: { type: Type.STRING },
+        },
+        required: ["day", "breakfast", "lunch", "dinner", "snack"],
+      },
+    },
+    workoutDays: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          day: { type: Type.STRING },
+          focus: { type: Type.STRING },
+          exercises: { type: Type.STRING },
+          durationAndCardio: { type: Type.STRING },
+        },
+        required: ["day", "focus", "exercises", "durationAndCardio"],
+      },
+    },
+  },
+  required: [
+    "dailyCalories",
+    "macros",
+    "hydrationAndSkinDiet",
+    "nutritionDays",
+    "workoutDays",
+  ],
+};
+
+async function runGeminiTextRequest(
+  modelName,
+  contents,
+  useSeed,
+  schema = analysisSchema
+) {
   return ai.models.generateContent({
     model: modelName,
     contents,
     config: {
       systemInstruction:
-        "Ты строгий, прямой и последовательный эксперт по эстетике лица (PSL-шкала), уходу за кожей, стилю, питанию и тренировкам. ПИШИ СТРОГО НА РУССКОМ ЯЗЫКЕ — ни одного предложения на английском в текстовых полях (кроме названий PSL-рангов и короткого промпта afterPreviewPrompt на английском). Разбираешь именно внешность и состояние кожи (прыщи, акне, постакне, сухость, шелушение, поры, круги под глазами, овал лица, пропорции), а не качество камеры. Если на фото нет чёткого человеческого лица — верни hasFace=false и укажи причину в refusalReason на русском.",
+        "Ты строгий, прямой и последовательный эксперт по эстетике лица (PSL-шкала), уходу за кожей, стилю, питанию и тренировкам. ПИШИ СТРОГО НА РУССКОМ ЯЗЫКЕ — ни одного предложения на английском в текстовых полях (кроме названий PSL-рангов). Разбираешь именно внешность и состояние кожи (прыщи, акне, постакне, сухость, шелушение, поры, круги под глазами, овал лица, пропорции), а не качество камеры. ЗАПРЕЩЕНО автоматически ставить баллы в диапазоне 50-60 ради 'среднего безопасного значения': выставляй балл честно и остро по реальным анатомическим признакам (костный каркас, линия челюсти, глаза/брови, пропорции, состояние кожи). Если на фото нет чёткого человеческого лица — верни hasFace=false и укажи причину в refusalReason на русском.",
       responseMimeType: "application/json",
-      responseSchema: analysisSchema,
-      temperature: 0.1,
+      responseSchema: schema,
+      temperature: 0.05,
       ...(useSeed
         ? { seed: getDeterministicSeed(contents[0].inlineData.data) }
         : {}),
@@ -437,21 +450,20 @@ async function analyzeFaceWithGemini({ base64, mimeType, bodyStats }) {
     },
     {
       text: [
-        "Проведи жёсткий, подробный PSL-разбор ВНЕШНОСТИ человека на фото (а не качества съёмки, камеры или освещения) и составь персональный план питания и тренировок.",
+        "Проведи жёсткий, подробный PSL-разбор ВНЕШНОСТИ человека на фото (а не качества съёмки, камеры или освещения).",
         `Данные пользователя: рост — ${heightCm}, вес — ${weightKg}, возраст — ${ageYears}.`,
-        "ВАЖНО ПО ЯЗЫКУ: ВСЕ текстовые поля (archetypeTitle, archetypeTagline, facialHarmonySummary, flaws, strengths, quickWins, metrics, hairstyle, grooming, wardrobe, nutritionPlan, workoutPlan, celebrities) ОБЯЗАТЕЛЬНО пиши на хорошем русском языке, без английских фраз!",
-        "КРИТИЧЕСКОЕ ПРАВИЛО ПО МИНУСАМ (flaws): НЕ пиши про освещение, зерно, размытие или камеру — оценивай ТОЛЬКО внешность и состояние кожи/черт (прыщи, высыпания, акне, постакне, сухость, шелушение, жирный блеск, поры, отёки/круги под глазами, челюсть, подбородок, пропорции).",
-        "ПИТАНИЕ И ТРЕНИРОВКИ (nutritionPlan, workoutPlan): рассчитай ориентировочную норму калорий и БЖУ, пример меню на день с учётом состояния кожи и параметров (рост, вес, возраст), а также недельный план тренировок и осанки.",
-        "ПРАВИЛО ПОСЛЕДОВАТЕЛЬНОСТИ: опирайся на чёткие анатомические признаки (глаза, скулы, челюсть, подбородок, кожа), чтобы при повторном анализе того же фото оценки, минусы и 3 знаменитости оставались согласованными.",
+        "АНТИ-УСРЕДНЕНИЕ (ВАЖНО): Не ставь баллы 50-60 по инерции! Оценивай строго по факту: выраженность скул и нижней челюсти, проекция подбородка, разрез и посадка глаз, брови, нос, состояние кожи (акне, прыщи, постакне, сухость, покраснения, поры, отёки/круги под глазами).",
+        "УСТОЙЧИВОСТЬ РЕКОМЕНДАЦИЙ: Давай рекомендации по стрижке, уходу за кожей и стилю опираясь на базовую анатомию человека и его параметры (рост, вес, возраст), а не на случайный угол поворота головы или тень на одном кадре.",
+        "ВАЖНО ПО ЯЗЫКУ: ВСЕ текстовые поля ОБЯЗАТЕЛЬНО пиши на хорошем русском языке, без английских фраз!",
+        "КРИТИЧЕСКОЕ ПРАВИЛО ПО МИНУСАМ (flaws): НЕ пиши про освещение, зерно, размытие или камеру — оценивай ТОЛЬКО внешность и состояние кожи/черт.",
         "ШКАЛА PSL (1-100): 1-15 Sub-tier (1/8) | 16-30 LTN/LTB (2/8) | 31-45 Low MTN/MTB (3/8) | 46-60 MTN/MTB (4/8) | 61-74 HTN/HTB (5/8) | 75-86 Chadlite/Stacy-lite (6/8) | 87-94 Chad/Stacy (7/8) | 95-100 Gigachad/Gigastacy (8/8).",
-        "Поле afterPreviewPrompt напиши кратко на английском для генерации реалистичного образа 'после' с чистой кожей, ухоженными волосами и лучшей формой при сохранении черт лица.",
       ].join("\n"),
     },
   ];
 
-  const primaryModel = GEMINI_TEXT_MODEL || "gemini-2.5-flash";
+  const primaryModel = GEMINI_TEXT_MODEL || "gemini-3.5-flash-lite";
   const modelsToTry = Array.from(
-    new Set([primaryModel, "gemini-2.5-flash", "gemini-3.5-flash-lite"])
+    new Set([primaryModel, "gemini-3.5-flash-lite", "gemini-2.5-flash"])
   );
 
   let lastError = null;
@@ -463,7 +475,8 @@ async function analyzeFaceWithGemini({ base64, mimeType, bodyStats }) {
         const response = await runGeminiTextRequest(
           modelName,
           contents,
-          attempt === 1
+          attempt === 1,
+          analysisSchema
         );
         const parsed = JSON.parse(response.text);
         const clampedScore = Math.max(
@@ -503,6 +516,68 @@ async function analyzeFaceWithGemini({ base64, mimeType, bodyStats }) {
   );
 }
 
+async function generateDailyPlanWithGemini({
+  base64,
+  mimeType,
+  bodyStats,
+  contextSummary,
+}) {
+  const heightCm = bodyStats?.heightCm ? `${bodyStats.heightCm} см` : "не указан";
+  const weightKg = bodyStats?.weightKg ? `${bodyStats.weightKg} кг` : "не указан";
+  const ageYears = bodyStats?.ageYears ? `${bodyStats.ageYears} лет` : "не указан";
+
+  const contents = [
+    {
+      inlineData: {
+        mimeType,
+        data: base64,
+      },
+    },
+    {
+      text: [
+        "Составь подробный индивидуальный план питания и тренировок НА КАЖДЫЙ ДЕНЬ (Понедельник — Воскресенье, ровно 7 дней в nutritionDays и 7 дней в workoutDays) на русском языке.",
+        `Параметры пользователя: рост — ${heightCm}, вес — ${weightKg}, возраст — ${ageYears}.`,
+        contextSummary ? `Контекст по внешности и коже: ${contextSummary}` : "",
+        "Учитывай рост, вес и возраст при расчёте калорий, БЖУ и нагрузки, а также влияние питания и тренировок на состояние кожи, отёчность и тонус.",
+        "Пиши строго на русском языке, конкретно и по делу.",
+      ]
+        .filter(Boolean)
+        .join("\n"),
+    },
+  ];
+
+  const primaryModel = GEMINI_TEXT_MODEL || "gemini-3.5-flash-lite";
+  const modelsToTry = Array.from(
+    new Set([primaryModel, "gemini-3.5-flash-lite", "gemini-2.5-flash"])
+  );
+
+  let lastError = null;
+  for (const modelName of modelsToTry) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const response = await runGeminiTextRequest(
+          modelName,
+          contents,
+          false,
+          dailyPlanSchema
+        );
+        return JSON.parse(response.text);
+      } catch (err) {
+        lastError = err;
+        if (isRetryableGeminiError(err) && attempt < 2) {
+          await sleep(1200);
+          continue;
+        }
+        break;
+      }
+    }
+  }
+
+  throw new Error(
+    lastError?.message || "Не удалось сформировать план питания и тренировок."
+  );
+}
+
 function buildFreeAnalysisTeaser(analysis) {
   return {
     hasFace: true,
@@ -521,62 +596,9 @@ function buildFreeAnalysisTeaser(analysis) {
     hairstyle: null,
     grooming: null,
     wardrobe: null,
-    nutritionPlan: null,
-    workoutPlan: null,
     celebrities: [],
-    afterPreviewPrompt: "",
     isLockedFullReport: true,
   };
-}
-
-async function generateAfterImage({ base64, mimeType, afterPreviewPrompt }) {
-  const imageModel = GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image";
-
-  for (let attempt = 1; attempt <= 2; attempt++) {
-    try {
-      const response = await ai.models.generateContent({
-        model: imageModel,
-        contents: [
-          {
-            inlineData: {
-              mimeType,
-              data: base64,
-            },
-          },
-          {
-            text: [
-              "Edit this portrait to show a realistic 'after skincare and styling upgrade' of the exact same person.",
-              "Keep the exact same facial identity, bone structure, eye shape, and expressions.",
-              "Clear up blemishes/acne and dry skin patches, refine eyebrows and haircut, and keep natural realistic skin texture.",
-              afterPreviewPrompt || "",
-            ]
-              .filter(Boolean)
-              .join(" "),
-          },
-        ],
-        config: {
-          responseModalities: ["IMAGE"],
-        },
-      });
-
-      const parts = response?.candidates?.[0]?.content?.parts || [];
-      for (const part of parts) {
-        if (part.inlineData?.data && part.inlineData?.mimeType) {
-          return `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
-        }
-      }
-      return null;
-    } catch (err) {
-      console.warn(`After image attempt ${attempt}/2 failed:`, err.message);
-      if (isRetryableGeminiError(err) && attempt < 2) {
-        await sleep(1500);
-        continue;
-      }
-      return null;
-    }
-  }
-
-  return null;
 }
 
 app.get("/health", async (_req, res) => {
@@ -694,7 +716,6 @@ app.post("/api/analyze", async (req, res) => {
       analysis: proActive
         ? fullAnalysis
         : buildFreeAnalysisTeaser(fullAnalysis),
-      afterImageDataUrl: null,
       isPro: proActive,
       freeScansLeft: freeLeft,
       lockedSections: !proActive,
@@ -709,7 +730,7 @@ app.post("/api/analyze", async (req, res) => {
   }
 });
 
-app.post("/api/after-preview", async (req, res) => {
+app.post("/api/pro-plan", async (req, res) => {
   try {
     const tgUser = verifyTelegramInitData(req.body?.initData, BOT_TOKEN);
     if (!tgUser) {
@@ -721,7 +742,7 @@ app.post("/api/after-preview", async (req, res) => {
     const user = await getUser(tgUser.id);
     if (!isPro(user)) {
       return res.status(403).json({
-        error: "Генерация «До / После» доступна только в PRO-подписке.",
+        error: "План питания и тренировок на каждый день доступен только в PRO.",
         code: "PRO_REQUIRED",
       });
     }
@@ -733,26 +754,24 @@ app.post("/api/after-preview", async (req, res) => {
         .json({ error: "Загрузи корректное фото (JPG, PNG или WEBP)." });
     }
 
-    const afterPreviewPrompt = String(req.body?.afterPreviewPrompt || "").slice(
-      0,
-      500
-    );
-    const afterImageDataUrl = await generateAfterImage({
+    const bodyStats = {
+      heightCm: req.body?.heightCm ? Number(req.body.heightCm) : null,
+      weightKg: req.body?.weightKg ? Number(req.body.weightKg) : null,
+      ageYears: req.body?.ageYears ? Number(req.body.ageYears) : null,
+    };
+
+    const plan = await generateDailyPlanWithGemini({
       ...parsedImage,
-      afterPreviewPrompt,
+      bodyStats,
+      contextSummary: String(req.body?.contextSummary || "").slice(0, 600),
     });
 
-    if (!afterImageDataUrl) {
-      return res.status(502).json({
-        error:
-          "Модель генерации изображений не вернула картинку. Проверь GEMINI_IMAGE_MODEL в Render.",
-      });
-    }
-
-    res.json({ afterImageDataUrl });
+    res.json({ plan });
   } catch (err) {
-    console.error("/api/after-preview error:", err);
-    res.status(500).json({ error: "Ошибка генерации образа «После»." });
+    console.error("/api/pro-plan error:", err);
+    res.status(500).json({
+      error: `Ошибка составления плана: ${err.message || "попробуй ещё раз"}`,
+    });
   }
 });
 
@@ -776,7 +795,7 @@ app.post("/api/create-stars-invoice", async (req, res) => {
     const invoiceLink = await callTelegramApi("createInvoiceLink", {
       title: `VibeCheck AI PRO (${PRO_DAYS} дней)`,
       description:
-        "Полный разбор внешности и кожи, питание и тренировки, звёзды, стрижка, гардероб и «До / После».",
+        "Полный разбор внешности и кожи, питание и тренировки на каждый день по запросу, звёзды, стрижка и гардероб.",
       payload,
       provider_token: "",
       currency: "XTR",
@@ -863,7 +882,7 @@ app.post("/telegram/webhook", async (req, res) => {
 
       await callTelegramApi("sendMessage", {
         chat_id: chatId,
-        text: "Загрузи фото в мини-приложении: разбор по PSL-шкале, сравнение со звёздами, питание, тренировки и стиль.",
+        text: "Загрузи фото в мини-приложении: разбор по PSL-шкале, звёзды, стиль, а в PRO — рацион и тренировки на каждый день.",
         ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
       });
     }
