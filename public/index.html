@@ -97,22 +97,12 @@
       display: none;
     }
 
-    .preview-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 12px;
-      margin-top: 12px;
-    }
-
-    .preview-grid.two-col {
-      grid-template-columns: 1fr 1fr;
-    }
-
     .photo-box {
       background: var(--card-2);
       border-radius: 12px;
       overflow: hidden;
       border: 1px solid var(--border);
+      margin-top: 12px;
     }
 
     .photo-box img {
@@ -167,12 +157,6 @@
       margin-top: 12px;
     }
 
-    button.secondary {
-      background: var(--card-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-    }
-
     button.pro-btn {
       background: linear-gradient(135deg, #7c5cff, #22c55e);
     }
@@ -216,13 +200,13 @@
       font-size: 14px;
     }
 
-    .metric-item {
-      padding: 8px 0;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .metric-item:last-child {
-      border-bottom: none;
+    .metric-item, .day-card {
+      padding: 10px;
+      border-radius: 10px;
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      margin-top: 8px;
+      font-size: 13px;
     }
 
     .lock-card {
@@ -252,32 +236,26 @@
     </div>
 
     <div class="card">
-      <h2>1. Фото и данные для разбора</h2>
+      <h2>1. Фото и параметры</h2>
       <label class="upload-btn" for="photoInput">
         <div id="uploadHint">Выбрать фото</div>
-        <div class="muted" style="margin-top: 2px;">Разберём внешность, кожу, минусы, питание и тренировки</div>
+        <div class="muted" style="margin-top: 2px;">Разбор внешности, кожи, минусов и PRO-план по запросу</div>
         <input type="file" id="photoInput" accept="image/jpeg,image/jpg,image/png,image/webp" />
       </label>
 
-      <div class="preview-grid" id="previewGrid">
-        <div class="photo-box hidden" id="beforeBox">
-          <img id="beforeImg" alt="До" />
-          <div class="photo-label">Исходное фото (До)</div>
-        </div>
-        <div class="photo-box hidden" id="afterBox">
-          <img id="afterImg" alt="После" />
-          <div class="photo-label">ИИ-образ после апгрейда (После)</div>
-        </div>
+      <div class="photo-box hidden" id="beforeBox">
+        <img id="beforeImg" alt="Фото" />
+        <div class="photo-label">Выбранное фото</div>
       </div>
 
       <div class="stats-grid">
         <div>
           <label for="heightInput">Рост (см)</label>
-          <input type="number" id="heightInput" min="100" max="240" placeholder="180" />
+          <input type="number" id="heightInput" min="100" max="240" placeholder="175" />
         </div>
         <div>
           <label for="weightInput">Вес (кг)</label>
-          <input type="number" id="weightInput" min="30" max="250" placeholder="75" />
+          <input type="number" id="weightInput" min="30" max="250" placeholder="70" />
         </div>
         <div>
           <label for="ageInput">Возраст</label>
@@ -286,7 +264,6 @@
       </div>
 
       <button id="analyzeBtn" disabled>Запустить разбор</button>
-      <button class="secondary hidden" id="afterBtn">Сгенерировать «После» (PRO)</button>
 
       <div class="error-box" id="errorBox"></div>
     </div>
@@ -318,29 +295,15 @@
       </div>
 
       <div class="lock-card hidden" id="proLockBanner">
-        <strong>Что скрыто в PRO-версии:</strong>
+        <strong>Что открывает PRO-подписка:</strong>
         <ul class="muted" style="margin-top: 6px;">
-          <li>Индивидуальный план питания (калории, БЖУ и меню) под ваш рост, вес и возраст</li>
-          <li>Программа тренировок и осанки на неделю</li>
-          <li>Все метрики, 3 похожие знаменитости, стрижка, уход и гардероб</li>
-          <li>Генерация образа «После» по вашему фото</li>
+          <li>Подробный рацион питания и тренировок на каждый день (Пн–Вс) по запросу с учётом роста, веса и возраста</li>
+          <li>Полные метрики, 3 похожие знаменитости, стрижка, уход за кожей и гардероб</li>
         </ul>
-        <button class="pro-btn" id="unlockProBtn">Открыть полный разбор за Stars</button>
+        <button class="pro-btn" id="unlockProBtn">Открыть PRO за Stars</button>
       </div>
 
       <div class="hidden" id="fullReportSection">
-        <div style="margin-top: 14px;">
-          <strong>Питание под ваши параметры:</strong>
-          <div class="muted" id="nutritionBox"></div>
-          <ul id="mealsList"></ul>
-        </div>
-
-        <div style="margin-top: 14px;">
-          <strong>Тренировки и осанка:</strong>
-          <div class="muted" id="workoutBox"></div>
-          <ul id="exercisesList"></ul>
-        </div>
-
         <div style="margin-top: 14px;">
           <strong>Быстрые шаги:</strong>
           <ul id="quickWinsList"></ul>
@@ -370,6 +333,15 @@
           <strong>Гардероб:</strong>
           <div class="muted" id="wardrobeBox"></div>
         </div>
+
+        <div class="lock-card">
+          <strong>Рацион и тренировки на каждый день (PRO по запросу)</strong>
+          <div class="muted" style="margin-top: 4px;">
+            Составим меню на 7 дней и программу тренировок под ваш рост, вес и возраст.
+          </div>
+          <button class="pro-btn" id="dailyPlanBtn">Составить план на каждый день</button>
+          <div id="dailyPlanResult" class="hidden" style="margin-top: 12px;"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -383,7 +355,7 @@
 
     const initData = tg?.initData || "";
     let currentImageDataUrl = "";
-    let lastAfterPrompt = "";
+    let lastContextSummary = "";
     let currentIsPro = false;
     let proPriceStars = 49;
     let proDays = 30;
@@ -395,16 +367,12 @@
       unlockProBtn: document.getElementById("unlockProBtn"),
       photoInput: document.getElementById("photoInput"),
       uploadHint: document.getElementById("uploadHint"),
-      previewGrid: document.getElementById("previewGrid"),
       beforeBox: document.getElementById("beforeBox"),
       beforeImg: document.getElementById("beforeImg"),
-      afterBox: document.getElementById("afterBox"),
-      afterImg: document.getElementById("afterImg"),
       heightInput: document.getElementById("heightInput"),
       weightInput: document.getElementById("weightInput"),
       ageInput: document.getElementById("ageInput"),
       analyzeBtn: document.getElementById("analyzeBtn"),
-      afterBtn: document.getElementById("afterBtn"),
       errorBox: document.getElementById("errorBox"),
       resultCard: document.getElementById("resultCard"),
       pslMeta: document.getElementById("pslMeta"),
@@ -417,16 +385,14 @@
       strengthsList: document.getElementById("strengthsList"),
       proLockBanner: document.getElementById("proLockBanner"),
       fullReportSection: document.getElementById("fullReportSection"),
-      nutritionBox: document.getElementById("nutritionBox"),
-      mealsList: document.getElementById("mealsList"),
-      workoutBox: document.getElementById("workoutBox"),
-      exercisesList: document.getElementById("exercisesList"),
       quickWinsList: document.getElementById("quickWinsList"),
       metricsList: document.getElementById("metricsList"),
       celebsList: document.getElementById("celebsList"),
       hairstyleBox: document.getElementById("hairstyleBox"),
       groomingBox: document.getElementById("groomingBox"),
       wardrobeBox: document.getElementById("wardrobeBox"),
+      dailyPlanBtn: document.getElementById("dailyPlanBtn"),
+      dailyPlanResult: document.getElementById("dailyPlanResult"),
     };
 
     function showError(msg) {
@@ -448,17 +414,13 @@
         el.quotaBadge.textContent = "PRO активен";
         el.quotaBadge.classList.add("pro");
         el.buyProBtn.classList.add("hidden");
-        if (currentImageDataUrl) {
-          el.afterBtn.classList.remove("hidden");
-        }
       } else {
         const left = Number(data.freeScansLeft ?? 0);
         el.quotaBadge.textContent = `Бесплатно: ${left}/${data.freeScansLimit ?? 3}`;
         el.quotaBadge.classList.remove("pro");
         el.buyProBtn.textContent = `Активировать PRO (${proPriceStars} ★ / ${proDays} дн.)`;
-        el.unlockProBtn.textContent = `Открыть полный разбор (${proPriceStars} ★)`;
+        el.unlockProBtn.textContent = `Открыть PRO (${proPriceStars} ★)`;
         el.buyProBtn.classList.remove("hidden");
-        el.afterBtn.classList.add("hidden");
       }
     }
 
@@ -529,14 +491,10 @@
         currentImageDataUrl = await compressImageToDataUrl(file);
         el.beforeImg.src = currentImageDataUrl;
         el.beforeBox.classList.remove("hidden");
-        el.afterBox.classList.add("hidden");
-        el.afterImg.removeAttribute("src");
-        el.previewGrid.classList.remove("two-col");
+        el.dailyPlanResult.classList.add("hidden");
+        el.dailyPlanResult.innerHTML = "";
         el.uploadHint.textContent = `Выбрано: ${file.name}`;
         el.analyzeBtn.disabled = false;
-        if (currentIsPro) {
-          el.afterBtn.classList.remove("hidden");
-        }
       } catch (err) {
         showError(err.message || "Ошибка обработки фото");
       }
@@ -551,7 +509,7 @@
       });
     }
 
-    function renderAnalysis(analysis, afterImageDataUrl, lockedSections) {
+    function renderAnalysis(analysis, lockedSections) {
       el.resultCard.classList.remove("hidden");
       el.pslMeta.textContent = `${analysis.pslTier} • ${analysis.pslLevel}`;
       el.scoreValue.textContent = `${analysis.overallScore} / 100`;
@@ -562,13 +520,7 @@
 
       fillList(el.flawsList, analysis.flaws);
       fillList(el.strengthsList, analysis.strengths);
-      lastAfterPrompt = analysis.afterPreviewPrompt || "";
-
-      if (afterImageDataUrl) {
-        el.afterImg.src = afterImageDataUrl;
-        el.afterBox.classList.remove("hidden");
-        el.previewGrid.classList.add("two-col");
-      }
+      lastContextSummary = `${analysis.archetypeTitle || ""}. Минусы: ${(analysis.flaws || []).join("; ")}`;
 
       if (lockedSections || analysis.isLockedFullReport) {
         el.proLockBanner.classList.remove("hidden");
@@ -578,23 +530,6 @@
 
       el.proLockBanner.classList.add("hidden");
       el.fullReportSection.classList.remove("hidden");
-
-      if (analysis.nutritionPlan) {
-        el.nutritionBox.innerHTML = `
-          <div>Калории: ${analysis.nutritionPlan.dailyCalories}</div>
-          <div>БЖУ: ${analysis.nutritionPlan.macros}</div>
-          <div>Кожа и вода: ${analysis.nutritionPlan.hydrationAndSkinDiet}</div>
-        `;
-        fillList(el.mealsList, analysis.nutritionPlan.sampleDayMeals);
-      }
-
-      if (analysis.workoutPlan) {
-        el.workoutBox.innerHTML = `
-          <div>План недели: ${analysis.workoutPlan.weeklySplit}</div>
-          <div>Осанка и кардио: ${analysis.workoutPlan.postureAndCardio}</div>
-        `;
-        fillList(el.exercisesList, analysis.workoutPlan.keyExercises);
-      }
 
       fillList(el.quickWinsList, analysis.quickWins);
 
@@ -640,6 +575,43 @@
       }
     }
 
+    function renderDailyPlan(plan) {
+      el.dailyPlanResult.classList.remove("hidden");
+      const nutritionHtml = (plan.nutritionDays || [])
+        .map(
+          (d) => `
+          <div class="day-card">
+            <strong>${d.day} — рацион</strong>
+            <div>Завтрак: ${d.breakfast}</div>
+            <div>Обед: ${d.lunch}</div>
+            <div>Ужин: ${d.dinner}</div>
+            <div>Перекус: ${d.snack}</div>
+          </div>`
+        )
+        .join("");
+
+      const workoutHtml = (plan.workoutDays || [])
+        .map(
+          (w) => `
+          <div class="day-card">
+            <strong>${w.day} — ${w.focus}</strong>
+            <div>Упражнения: ${w.exercises}</div>
+            <div>Время и кардио: ${w.durationAndCardio}</div>
+          </div>`
+        )
+        .join("");
+
+      el.dailyPlanResult.innerHTML = `
+        <div class="metric-item">
+          <div><strong>Калории:</strong> ${plan.dailyCalories}</div>
+          <div><strong>БЖУ:</strong> ${plan.macros}</div>
+          <div class="muted" style="margin-top:4px;">${plan.hydrationAndSkinDiet}</div>
+        </div>
+        <div style="margin-top:10px;"><strong>Рацион на каждый день:</strong>${nutritionHtml}</div>
+        <div style="margin-top:12px;"><strong>Тренировки на каждый день:</strong>${workoutHtml}</div>
+      `;
+    }
+
     el.analyzeBtn.addEventListener("click", async () => {
       clearError();
       if (!initData) {
@@ -652,7 +624,7 @@
       }
 
       el.analyzeBtn.disabled = true;
-      el.analyzeBtn.textContent = "Анализируем всё...";
+      el.analyzeBtn.textContent = "Анализируем...";
 
       try {
         const res = await fetch("/api/analyze", {
@@ -674,7 +646,7 @@
           return;
         }
 
-        renderAnalysis(data.analysis, data.afterImageDataUrl, data.lockedSections);
+        renderAnalysis(data.analysis, data.lockedSections);
         await loadProfile();
       } catch (err) {
         showError("Сбой запроса /api/analyze: " + err.message);
@@ -684,43 +656,44 @@
       }
     });
 
-    el.afterBtn.addEventListener("click", async () => {
+    el.dailyPlanBtn.addEventListener("click", async () => {
       clearError();
       if (!currentImageDataUrl) {
-        showError("Сначала выбери фото.");
+        showError("Сначала выбери фото и запусти разбор.");
         return;
       }
 
-      el.afterBtn.disabled = true;
-      el.afterBtn.textContent = "Генерируем «После»...";
+      el.dailyPlanBtn.disabled = true;
+      el.dailyPlanBtn.textContent = "Составляем план на 7 дней...";
 
       try {
-        const res = await fetch("/api/after-preview", {
+        const res = await fetch("/api/pro-plan", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             initData,
             imageDataUrl: currentImageDataUrl,
-            afterPreviewPrompt: lastAfterPrompt,
+            heightCm: el.heightInput.value || null,
+            weightKg: el.weightInput.value || null,
+            ageYears: el.ageInput.value || null,
+            contextSummary: lastContextSummary,
           }),
         });
 
         const data = await res.json();
         if (!res.ok) {
-          showError(data.error || "Не удалось сгенерировать «После»");
+          showError(data.error || "Не удалось составить план");
           return;
         }
 
-        if (data.afterImageDataUrl) {
-          el.afterImg.src = data.afterImageDataUrl;
-          el.afterBox.classList.remove("hidden");
-          el.previewGrid.classList.add("two-col");
+        if (data.plan) {
+          renderDailyPlan(data.plan);
         }
       } catch (err) {
-        showError("Сбой запроса /api/after-preview: " + err.message);
+        showError("Сбой запроса /api/pro-plan: " + err.message);
       } finally {
-        el.afterBtn.disabled = false;
-        el.afterBtn.textContent = "Сгенерировать «После» (PRO)";
+        el.dailyPlanBtn.disabled = false;
+        el.dailyPlanBtn.textContent = "Составить план на каждый день";
       }
     });
 
